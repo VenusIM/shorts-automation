@@ -1,0 +1,82 @@
+spring:
+  application:
+    name: short-news
+  mail:
+    host: smtp.gmail.com
+    port: 587
+    username: ${MAIL_USERNAME}
+    password: ${MAIL_PASSWORD}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+
+# 스케줄러 설정
+scheduler:
+  news:
+    cron: "0 0 */6 * * *"  # 6시간마다 (0시, 6시, 12시, 18시)
+    enabled: true
+  viral:
+    cron: "0 0 */4 * * *"  # 4시간마다 (0시, 4시, 8시, 12시, 16시, 20시)
+    enabled: true
+
+# 알림 설정
+notification:
+  email:
+    enabled: true
+    to: ${NOTIFICATION_EMAIL}
+
+# 뉴스 수집 설정
+news:
+  rss:
+    feeds:
+      # 테크 뉴스
+      - https://feeds.bbci.co.uk/news/technology/rss.xml
+      - https://rss.etnews.com/Section902.xml
+      # 일반 뉴스
+      - https://www.yonhapnewstv.co.kr/browse/feed/
+  collect:
+    max-items-per-feed: 20
+    filter-hours: 24
+
+# LLM 설정 (Gemini)
+gemini:
+  api:
+    model: gemini-2.5-flash
+
+youtube:
+  upload:
+    enabled: true
+  credentials:
+    path: ./credentials/client_secrets.json
+  tokens:
+    path: ./credentials/tokens
+
+# TTS 설정
+tts:
+  voice: ko-KR-SunHiNeural
+  output:
+    dir: ./output/audio
+
+# 영상 설정
+video:
+  output:
+    dir: ./output/video
+  resolution:
+    width: 1080
+    height: 1920
+  duration: 60
+
+# 스톡 영상 API (Pexels - 무료)
+pexels:
+  api:
+    key: ${PEXELS_API_KEY}
+    base-url: https://api.pexels.com
+
+# 로깅
+logging:
+  level:
+    com.shortnews: DEBUG
+    org.springframework.web: INFO
