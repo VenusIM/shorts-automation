@@ -19,6 +19,8 @@ public class PipelineController {
 
     private final PipelineOrchestrator orchestrator;
     private final ViralPipelineOrchestrator viralOrchestrator;
+    private final MoneyPipelineOrchestrator moneyOrchestrator;
+    private final TrendPipelineOrchestrator trendOrchestrator;
     private final NotificationService notificationService;
     private final FileCleanupService fileCleanupService;
 
@@ -62,9 +64,44 @@ public class PipelineController {
         ));
     }
 
-    @RequestMapping("/run")
-    public ResponseEntity<Map<String, Object>> runPipeline() {
-        return runNewsPipeline();
+    @RequestMapping("/money")
+    public ResponseEntity<Map<String, Object>> runMoneyPipeline() {
+        log.info("API 호출: 돈 파이프라인 실행");
+
+        VideoProject result = moneyOrchestrator.execute();
+
+        if (result.status() == VideoStatus.FAILED) {
+            notificationService.sendFailureAlert("MONEY", result.id(), "파이프라인 실패");
+        }
+
+        // 파일 정리
+        fileCleanupService.cleanupProject(result.id());
+
+        return ResponseEntity.ok(Map.of(
+                "type", "money",
+                "projectId", result.id(),
+                "status", result.status().name()
+        ));
+    }
+
+    @RequestMapping("/trend")
+    public ResponseEntity<Map<String, Object>> runTrendPipeline() {
+        log.info("API 호출: 트렌드 파이프라인 실행");
+
+        VideoProject result = trendOrchestrator.execute();
+
+        if (result.status() == VideoStatus.FAILED) {
+            notificationService.sendFailureAlert("MONEY", result.id(), "파이프라인 실패");
+        }
+
+        // 파일 정리
+        fileCleanupService.cleanupProject(result.id());
+
+        return ResponseEntity.ok(Map.of(
+                "type", "money",
+                "projectId", result.id(),
+                "status", result.status().name()
+        ));
     }
 
     @GetMapping("/health")

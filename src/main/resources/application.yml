@@ -27,6 +27,12 @@ scheduler:
   viral:
     cron: "0 0 */4 * * *"  # 4시간마다 (0시, 4시, 8시, 12시, 16시, 20시)
     enabled: true
+  money:
+    cron: "0 0 */4 * * *"  # 4시간마다 (0시, 4시, 8시, 12시, 16시, 20시)
+    enabled: true
+  trend:
+    cron: "0 0 */4 * * *"  # 4시간마다 (0시, 4시, 8시, 12시, 16시, 20시)
+    enabled: false
 
 # 뉴스 수집 설정
 news:
@@ -53,6 +59,12 @@ youtube:
     path: ./credentials/client_secrets.json
   tokens:
     path: ./credentials/tokens
+
+google:
+  api:
+    key: ${GOOGLE_API_KEY}
+  search:
+    cx: ${SEARCH_ENGINE_ID}
 
 # TTS 설정
 tts:

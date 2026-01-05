@@ -32,6 +32,7 @@ output/
 # Environment
 .env
 *.env.local
+credentials/
 
 # Application
 application-local.yml
