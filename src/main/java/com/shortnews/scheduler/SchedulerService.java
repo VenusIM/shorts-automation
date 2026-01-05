@@ -45,7 +45,9 @@ public class SchedulerService {
 
             if (result.status() == VideoStatus.COMPLETED) {
                 log.info("뉴스 파이프라인 성공");
-            } else {
+                // 업로드 성공 시에만 파일 정리 (videoPath가 null이면 업로드 실패)
+                // 수동 업로드 필요한 경우 파일 유지
+            } else if (result.status() == VideoStatus.FAILED) {
                 throw new RuntimeException("파이프라인 상태: " + result.status());
             }
 
@@ -56,8 +58,7 @@ public class SchedulerService {
                     result != null ? result.id() : "unknown",
                     e.getMessage()
             );
-        } finally {
-            // 완료 후 파일 정리
+            // 실패 시에만 파일 정리
             if (result != null) {
                 fileCleanupService.cleanupProject(result.id());
             }
@@ -81,7 +82,7 @@ public class SchedulerService {
 
             if (result.status() == VideoStatus.COMPLETED) {
                 log.info("바이럴 파이프라인 성공");
-            } else {
+            } else if (result.status() == VideoStatus.FAILED) {
                 throw new RuntimeException("파이프라인 상태: " + result.status());
             }
 
@@ -92,8 +93,6 @@ public class SchedulerService {
                     result != null ? result.id() : "unknown",
                     e.getMessage()
             );
-        } finally {
-            // 완료 후 파일 정리
             if (result != null) {
                 fileCleanupService.cleanupProject(result.id());
             }

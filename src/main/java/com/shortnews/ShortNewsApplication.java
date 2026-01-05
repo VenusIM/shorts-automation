@@ -9,7 +9,6 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @EnableScheduling
 @ConfigurationPropertiesScan
 public class ShortNewsApplication {
-
     public static void main(String[] args) {
         SpringApplication.run(ShortNewsApplication.class, args);
     }

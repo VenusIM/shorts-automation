@@ -13,6 +13,12 @@ spring:
           starttls:
             enable: true
 
+# 알림 설정
+notification:
+  email:
+    enabled: true
+    to: ${NOTIFICATION_EMAIL}
+
 # 스케줄러 설정
 scheduler:
   news:
@@ -21,12 +27,6 @@ scheduler:
   viral:
     cron: "0 0 */4 * * *"  # 4시간마다 (0시, 4시, 8시, 12시, 16시, 20시)
     enabled: true
-
-# 알림 설정
-notification:
-  email:
-    enabled: true
-    to: ${NOTIFICATION_EMAIL}
 
 # 뉴스 수집 설정
 news:

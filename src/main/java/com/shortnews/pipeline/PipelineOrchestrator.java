@@ -3,6 +3,7 @@ package com.shortnews.pipeline;
 import com.shortnews.audio.TtsService;
 import com.shortnews.collector.NewsCollectorService;
 import com.shortnews.domain.*;
+import com.shortnews.notification.NotificationService;
 import com.shortnews.script.ScriptGeneratorService;
 import com.shortnews.upload.YouTubeUploadService;
 import com.shortnews.video.VideoCreatorService;
@@ -13,6 +14,7 @@ import org.springframework.stereotype.Service;
 
 import java.nio.file.Path;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
@@ -28,6 +30,7 @@ public class PipelineOrchestrator {
     private final TtsService ttsService;
     private final VideoCreatorService videoCreator;
     private final YouTubeUploadService youtubeUploader;
+    private final NotificationService notificationService;
 
     @Value("${youtube.upload.enabled:false}")
     private boolean uploadEnabled;
@@ -71,8 +74,31 @@ public class PipelineOrchestrator {
             if (uploadEnabled) {
                 log.info("[Step 5/5] YouTube 업로드 중...");
                 project = project.withStatus(VideoStatus.UPLOADING);
-                String videoUrl = uploadToYouTube(project);
-                log.info("YouTube 업로드 완료: {}", videoUrl);
+
+                String title = generateTitle();
+                String description = generateDescription(project, title);
+
+                try {
+                    String videoUrl = youtubeUploader.uploadShort(
+                            project.videoPath(),
+                            title,
+                            description,
+                            generateTags()
+                    );
+                    log.info("YouTube 업로드 완료: {}", videoUrl);
+                } catch (Exception e) {
+                    log.error("YouTube 업로드 실패 - 수동 업로드 필요", e);
+                    notificationService.sendManualUploadAlert(
+                            "NEWS",
+                            projectId,
+                            videoPath.toAbsolutePath().toString(),
+                            title + " #Shorts",
+                            description,
+                            e.getMessage()
+                    );
+                    project = project.withStatus(VideoStatus.COMPLETED);
+                    return project;
+                }
             } else {
                 log.info("[Step 5/5] YouTube 업로드 건너뜀 (비활성화)");
             }
@@ -95,12 +121,40 @@ public class PipelineOrchestrator {
         }
     }
 
+    private String generateTitle() {
+        LocalDate today = LocalDate.now();
+        LocalTime time = LocalTime.now();
+        int hour = (time.getHour() / 6) * 6;
+        String timeStr = hour + "시";
+        String date = today.format(DateTimeFormatter.ofPattern("M월 d일"));
+        return date + " " + timeStr + " 오늘의 뉴스 60초 요약";
+    }
+
+    private String generateDescription(VideoProject project, String title) {
+        StringBuilder description = new StringBuilder();
+        description.append("📰 ").append(title).append("\n\n");
+        description.append("📌 오늘의 뉴스:\n");
+
+        for (int i = 0; i < project.selectedNews().size(); i++) {
+            NewsItem news = project.selectedNews().get(i);
+            description.append(i + 1).append(". ").append(news.title()).append("\n");
+        }
+
+        description.append("\n🔔 매일 새로운 뉴스를 빠르게 전해드립니다. 구독과 좋아요 부탁드려요!");
+        description.append("\n\n#shorts #뉴스 #60초뉴스 #오늘의뉴스 #뉴스요약");
+
+        return description.toString();
+    }
+
+    private List<String> generateTags() {
+        return List.of("뉴스", "60초뉴스", "오늘의뉴스", "뉴스요약", "shorts");
+    }
+
     private String uploadToYouTube(VideoProject project) {
-        String date = LocalDate.now().format(DateTimeFormatter.ofPattern("M월 d일"));
-        String title = date + " 오늘의 뉴스 60초 요약";
+        String title = generateTitle();
 
         StringBuilder description = new StringBuilder();
-        description.append("📰 ").append(date).append(" 주요 뉴스를 60초로 요약했습니다!\n\n");
+        description.append("📰 ").append(title).append("\n\n");
         description.append("📌 오늘의 뉴스:\n");
 
         List<String> tags = new ArrayList<>();

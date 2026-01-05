@@ -2,15 +2,14 @@ package com.shortnews.collector;
 
 import com.shortnews.config.NewsProperties;
 import com.shortnews.domain.NewsItem;
+import com.shortnews.script.TopicHistory;
 import com.shortnews.script.LlmClient;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
-import java.util.Comparator;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.stream.Collectors;
 
 @Service
@@ -21,6 +20,7 @@ public class NewsCollectorService {
     private final RssParser rssParser;
     private final LlmClient llmClient;
     private final NewsProperties newsProperties;
+    private final TopicHistory topicHistory;
 
     public List<NewsItem> collectTodayNews() {
         List<String> feeds = newsProperties.getRss().getFeeds();
@@ -38,9 +38,18 @@ public class NewsCollectorService {
         List<NewsItem> deduplicated = deduplicateNews(allNews);
         log.info("중복 제거 후: {}개", deduplicated.size());
 
-        // 3. LLM으로 중요도 평가 + 상위 3개 선정
-        List<NewsItem> topNews = selectTopNews(deduplicated, 3);
+        // 3. 이미 사용한 뉴스 제외
+        List<NewsItem> filtered = filterUsedNews(deduplicated);
+        log.info("기존 사용 뉴스 제외 후: {}개", filtered.size());
+
+        // 4. LLM으로 중요도 평가 + 상위 3개 선정
+        List<NewsItem> topNews = selectTopNews(filtered, 3);
         log.info("선정된 뉴스: {}개", topNews.size());
+
+        // 5. 선정된 뉴스 히스토리에 저장
+        for (NewsItem news : topNews) {
+            topicHistory.addTopic("news", news.title());
+        }
 
         return topNews;
     }
@@ -61,13 +70,41 @@ public class NewsCollectorService {
         return List.copyOf(uniqueByUrl.values());
     }
 
+    private List<NewsItem> filterUsedNews(List<NewsItem> news) {
+        // 최근 사용한 뉴스 제목 가져오기
+        Set<String> usedTitles = topicHistory.getRecentTopics("news").stream()
+                .map(entry -> {
+                    String[] parts = entry.split("\\|", 2);
+                    return parts.length == 2 ? parts[1].toLowerCase() : "";
+                })
+                .collect(Collectors.toSet());
+
+        return news.stream()
+                .filter(item -> !usedTitles.contains(item.title().toLowerCase()))
+                .filter(item -> usedTitles.stream().noneMatch(used ->
+                        isSimilar(item.title().toLowerCase(), used)))
+                .toList();
+    }
+
+    private boolean isSimilar(String title1, String title2) {
+        if (title1.isEmpty() || title2.isEmpty()) return false;
+
+        // Set.of() 대신 HashSet 사용 (중복 허용)
+        Set<String> words1 = new HashSet<>(Arrays.asList(title1.split("\\s+")));
+        Set<String> words2 = new HashSet<>(Arrays.asList(title2.split("\\s+")));
+
+        long commonWords = words1.stream().filter(words2::contains).count();
+        double similarity = (double) commonWords / Math.min(words1.size(), words2.size());
+
+        return similarity > 0.5;
+    }
+
     private List<NewsItem> selectTopNews(List<NewsItem> news, int count) {
         if (news.size() <= count) {
             return news;
         }
 
         try {
-            // LLM에게 중요도 점수 매기게 함
             List<NewsItem> rankedNews = llmClient.rankNewsByRelevance(news);
 
             return rankedNews.stream()
@@ -77,7 +114,6 @@ public class NewsCollectorService {
 
         } catch (Exception e) {
             log.warn("LLM 랭킹 실패, 최신순으로 대체", e);
-            // 폴백: 최신순 정렬
             return news.stream()
                     .sorted(Comparator.comparing(NewsItem::publishedAt).reversed())
                     .limit(count)
